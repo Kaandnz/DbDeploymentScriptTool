@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, AlignLeft, Database, FileCode2, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, Database, FileCode2, RotateCcw, X } from 'lucide-react';
 import type {
   NoteKind,
   NotePhase,
@@ -8,7 +8,6 @@ import type {
   ScriptLanguage,
 } from '../types';
 import { KIND_META, KIND_TEMPLATES, LANGUAGE_META, PHASE_META } from '../utils/format';
-import { canFormatLanguage, formatCode } from '../utils/monacoSetup';
 import { CodeBlockEditor, type CodeEditorTheme } from './CodeBlockEditor';
 
 interface QuickCaptureModalProps {
@@ -333,31 +332,6 @@ export function QuickCaptureModal({
                     </button>
                   )}
 
-                  {canFormatLanguage(scriptLanguage) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = formatCode(scriptContent, scriptLanguage);
-                        if (res.error) {
-                          setError(res.error);
-                        } else {
-                          setError(null);
-                          setScriptContent(res.formatted);
-                        }
-                      }}
-                      disabled={!scriptContent.trim()}
-                      title="Kodu formatla (⌘⇧F)"
-                      className="flex h-[26px] items-center gap-1 rounded-[4px] px-2 text-[11px] font-medium disabled:opacity-40"
-                      style={{
-                        backgroundColor: 'var(--bg-surface-subtle)',
-                        color: 'var(--ink-primary)',
-                        border: '1px solid var(--border-hairline)',
-                      }}
-                    >
-                      <AlignLeft size={11.5} />
-                      <span>Formatla</span>
-                    </button>
-                  )}
                   <select
                     value={scriptLanguage}
                     onChange={(e) => setScriptLanguage(e.target.value as ScriptLanguage)}
@@ -380,7 +354,6 @@ export function QuickCaptureModal({
                 value={scriptContent}
                 language={scriptLanguage}
                 editorTheme={editorTheme}
-                onFormatError={setError}
                 onChange={setScriptContent}
                 placeholder="Canlıda çalıştıracağın SQL, SP, Job veya komutu yapıştır..."
                 minHeight={150}

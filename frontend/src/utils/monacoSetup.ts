@@ -6,7 +6,6 @@ import * as pgsqlLang from 'monaco-editor/esm/vs/basic-languages/pgsql/pgsql';
 import * as shellLang from 'monaco-editor/esm/vs/basic-languages/shell/shell';
 import * as powershellLang from 'monaco-editor/esm/vs/basic-languages/powershell/powershell';
 import * as yamlLang from 'monaco-editor/esm/vs/basic-languages/yaml/yaml';
-import { format as formatSql } from 'sql-formatter';
 import type { ScriptLanguage } from '../types';
 
 let initialized = false;
@@ -520,80 +519,4 @@ export function mapToMonacoLanguage(language: ScriptLanguage): string {
     default:
       return 'plaintext';
   }
-}
-
-export function canFormatLanguage(language: ScriptLanguage): boolean {
-  return language === 'sql' || language === 'pgsql' || language === 'json';
-}
-
-export function formatCode(
-  code: string,
-  language: ScriptLanguage
-): { formatted: string; error?: string } {
-  const trimmed = code.trim();
-  if (!trimmed) return { formatted: code };
-
-  if (language === 'json') {
-    try {
-      const parsed = JSON.parse(trimmed);
-      return { formatted: JSON.stringify(parsed, null, 2) };
-    } catch (err) {
-      return {
-        formatted: code,
-        error: err instanceof Error ? `JSON sözdizimi hatası: ${err.message}` : 'Geçersiz JSON.',
-      };
-    }
-  }
-
-  if (language === 'sql' || language === 'pgsql') {
-    const looksPostgres =
-      language === 'pgsql' ||
-      /\b(CONCURRENTLY|RETURNING|ILIKE|JSONB|TIMESTAMPTZ|INTERVAL|SERIAL|BIGSERIAL)\b/i.test(
-        trimmed
-      ) ||
-      /::[A-Za-z_]/.test(trimmed);
-
-    const primaryDialect = looksPostgres ? 'postgresql' : 'tsql';
-    const fallbackDialect = looksPostgres ? 'tsql' : 'postgresql';
-
-    try {
-      const out = formatSql(trimmed, {
-        language: primaryDialect,
-        keywordCase: 'upper',
-        dataTypeCase: 'upper',
-        functionCase: 'upper',
-        tabWidth: 2,
-        linesBetweenQueries: 2,
-      });
-      return { formatted: out };
-    } catch {
-      try {
-        const out = formatSql(trimmed, {
-          language: fallbackDialect,
-          keywordCase: 'upper',
-          dataTypeCase: 'upper',
-          functionCase: 'upper',
-          tabWidth: 2,
-          linesBetweenQueries: 2,
-        });
-        return { formatted: out };
-      } catch {
-        try {
-          const out = formatSql(trimmed, {
-            language: 'sql',
-            keywordCase: 'upper',
-            tabWidth: 2,
-          });
-          return { formatted: out };
-        } catch (err) {
-          return {
-            formatted: code,
-            error: err instanceof Error ? `SQL formatlanamadı: ${err.message}` : 'SQL formatlanamadı.',
-          };
-        }
-      }
-    }
-  }
-
-  return { formatted: code };
 }

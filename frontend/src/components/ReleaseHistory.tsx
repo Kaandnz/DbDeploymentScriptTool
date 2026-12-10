@@ -6,10 +6,13 @@ import {
   Copy,
   Database,
   FileText,
+  GitCompareArrows,
   History,
+  Maximize2,
+  Minimize2,
   Trash2,
 } from 'lucide-react';
-import type { NotePhase, ReleaseRun } from '../types';
+import type { NotePhase, ReleaseRun, ReleaseRunItemSnapshot } from '../types';
 import {
   KIND_META,
   PHASE_META,
@@ -19,6 +22,7 @@ import {
   formatShortDate,
 } from '../utils/format';
 import { CodeBlockEditor, type CodeEditorTheme } from './CodeBlockEditor';
+import { DiffCodeEditor } from './DiffCodeEditor';
 
 interface ReleaseHistoryProps {
   runs: ReleaseRun[];
@@ -40,6 +44,25 @@ export function ReleaseHistory({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [copiedMd, setCopiedMd] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [expandedSnapshot, setExpandedSnapshot] = useState<{
+    item: ReleaseRunItemSnapshot;
+    tab: 'script' | 'diff';
+  } | null>(null);
+
+  useEffect(() => {
+    if (!expandedSnapshot) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        const findWidgetOpen = document.querySelector('.monaco-editor .find-widget.visible');
+        if (!findWidgetOpen) {
+          e.preventDefault();
+          setExpandedSnapshot(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expandedSnapshot]);
 
   useEffect(() => {
     setSelectedId((cur) => {
@@ -433,28 +456,62 @@ export function ReleaseHistory({
                                     >
                                       Çalıştırılan Script Snapshot
                                     </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleCopyCode(key, item.scriptContent)}
-                                      className="flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-[11px] font-medium"
-                                      style={{
-                                        backgroundColor: 'var(--bg-surface)',
-                                        color: 'var(--ink-primary)',
-                                        border: '1px solid var(--border-hairline)',
-                                      }}
-                                    >
-                                      {copiedId === key ? (
-                                        <>
-                                          <Check size={11} />
-                                          <span>Kopyalandı</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Copy size={11} />
-                                          <span>Kopyala</span>
-                                        </>
+                                    <div className="flex items-center gap-1.5">
+                                      {item.rollbackContent.trim().length > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setExpandedSnapshot({ item, tab: 'diff' })
+                                          }
+                                          className="flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-[11px] font-medium"
+                                          style={{
+                                            backgroundColor: 'var(--status-stage-bg)',
+                                            color: 'var(--status-stage)',
+                                            border: '1px solid var(--status-stage-border)',
+                                          }}
+                                        >
+                                          <GitCompareArrows size={11} />
+                                          <span>Karşılaştır</span>
+                                        </button>
                                       )}
-                                    </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedSnapshot({ item, tab: 'script' })
+                                        }
+                                        className="flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-[11px] font-medium"
+                                        style={{
+                                          backgroundColor: 'var(--bg-surface)',
+                                          color: 'var(--ink-secondary)',
+                                          border: '1px solid var(--border-hairline)',
+                                        }}
+                                      >
+                                        <Maximize2 size={11} />
+                                        <span>Büyüt</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleCopyCode(key, item.scriptContent)}
+                                        className="flex items-center gap-1 rounded-[4px] px-2 py-0.5 text-[11px] font-medium"
+                                        style={{
+                                          backgroundColor: 'var(--bg-surface)',
+                                          color: 'var(--ink-primary)',
+                                          border: '1px solid var(--border-hairline)',
+                                        }}
+                                      >
+                                        {copiedId === key ? (
+                                          <>
+                                            <Check size={11} />
+                                            <span>Kopyalandı</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Copy size={11} />
+                                            <span>Kopyala</span>
+                                          </>
+                                        )}
+                                      </button>
+                                    </div>
                                   </div>
                                   <CodeBlockEditor
                                     value={item.scriptContent}
@@ -478,6 +535,154 @@ export function ReleaseHistory({
           </>
         )}
       </main>
+
+      {expandedSnapshot && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+          style={{ backgroundColor: 'var(--overlay-scrim)' }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setExpandedSnapshot(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Geçmiş geçiş scripti"
+            className="flex h-full w-full flex-col overflow-hidden rounded-[8px]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              boxShadow: 'var(--overlay-shadow)',
+              border: '1px solid var(--border-strong)',
+            }}
+          >
+            <div
+              className="no-select flex shrink-0 flex-wrap items-center justify-between gap-2.5 px-4 py-2.5"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderBottom: '1px solid var(--border-hairline)',
+              }}
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+                  style={{ backgroundColor: expandedSnapshot.item.repoColor || '#34668C' }}
+                />
+                <span className="shrink-0 text-[12px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
+                  {expandedSnapshot.item.repoName}
+                </span>
+                <span style={{ color: 'var(--border-strong)' }}>/</span>
+                <h2 className="truncate text-[13.5px] font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                  {expandedSnapshot.item.title}
+                </h2>
+              </div>
+
+              {expandedSnapshot.item.rollbackContent.trim().length > 0 && (
+                <div
+                  className="inline-flex shrink-0 items-center rounded-[6px] p-0.5"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    border: '1px solid var(--border-hairline)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedSnapshot({ item: expandedSnapshot.item, tab: 'script' })
+                    }
+                    className="rounded-[5px] px-2.5 py-1 text-[12px] font-medium"
+                    style={
+                      expandedSnapshot.tab === 'script'
+                        ? {
+                            backgroundColor: 'var(--bg-surface)',
+                            color: 'var(--ink-primary)',
+                            border: '1px solid var(--border-hairline)',
+                          }
+                        : { color: 'var(--ink-secondary)', border: '1px solid transparent' }
+                    }
+                  >
+                    Script
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedSnapshot({ item: expandedSnapshot.item, tab: 'diff' })
+                    }
+                    className="rounded-[5px] px-2.5 py-1 text-[12px] font-medium"
+                    style={
+                      expandedSnapshot.tab === 'diff'
+                        ? {
+                            backgroundColor: 'var(--bg-surface)',
+                            color: 'var(--ink-primary)',
+                            border: '1px solid var(--border-hairline)',
+                          }
+                        : { color: 'var(--ink-secondary)', border: '1px solid transparent' }
+                    }
+                  >
+                    Karşılaştır
+                  </button>
+                </div>
+              )}
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyCode('exp-snapshot', expandedSnapshot.item.scriptContent)
+                  }
+                  className="flex h-[30px] items-center gap-1.5 rounded-[5px] px-3 text-[12px] font-medium"
+                  style={
+                    copiedId === 'exp-snapshot'
+                      ? { backgroundColor: 'var(--status-live)', color: '#FFFFFF' }
+                      : {
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--accent-primary-ink)',
+                        }
+                  }
+                >
+                  {copiedId === 'exp-snapshot' ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{copiedId === 'exp-snapshot' ? 'Kopyalandı' : 'Kopyala'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExpandedSnapshot(null)}
+                  className="flex h-[30px] items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] font-medium"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    color: 'var(--ink-primary)',
+                    border: '1px solid var(--border-strong)',
+                  }}
+                >
+                  <Minimize2 size={13} />
+                  <span>Küçült</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 p-3" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+              {expandedSnapshot.tab === 'diff' &&
+              expandedSnapshot.item.rollbackContent.trim().length > 0 ? (
+                <DiffCodeEditor
+                  original={expandedSnapshot.item.rollbackContent}
+                  modified={expandedSnapshot.item.scriptContent}
+                  language={expandedSnapshot.item.scriptLanguage}
+                  editorTheme={editorTheme}
+                  originalLabel="Eski Yedek / Rollback"
+                  modifiedLabel="Çalıştırılan Script"
+                  fillHeight
+                />
+              ) : (
+                <CodeBlockEditor
+                  value={expandedSnapshot.item.scriptContent}
+                  language={expandedSnapshot.item.scriptLanguage}
+                  editorTheme={editorTheme}
+                  readOnly
+                  fillHeight
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ interface DiffCodeEditorProps {
   modifiedLabel?: string;
   onChangeModified?: (next: string) => void;
   height?: number;
+  fillHeight?: boolean;
 }
 
 export function DiffCodeEditor({
@@ -24,7 +25,8 @@ export function DiffCodeEditor({
   originalLabel = 'Eski Yedek / Rollback',
   modifiedLabel = 'Yeni Script / SP',
   onChangeModified,
-  height = 360,
+  height = 420,
+  fillHeight = false,
 }: DiffCodeEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const diffEditorRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
@@ -82,6 +84,16 @@ export function DiffCodeEditor({
 
     diffEditorRef.current = diffEditor;
 
+    // Ensure Cmd+A / Ctrl+A work reliably on both diff panes
+    for (const pane of [diffEditor.getOriginalEditor(), diffEditor.getModifiedEditor()]) {
+      pane.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyA, () => {
+        pane.trigger('keyboard', 'editor.action.selectAll', null);
+      });
+      pane.addCommand(monaco.KeyMod.WinCtrl | monaco.KeyCode.KeyA, () => {
+        pane.trigger('keyboard', 'editor.action.selectAll', null);
+      });
+    }
+
     const sub = modModel.onDidChangeContent(() => {
       if (!isSyncingRef.current && onChangeRef.current) {
         onChangeRef.current(modModel.getValue());
@@ -137,7 +149,7 @@ export function DiffCodeEditor({
 
   return (
     <div
-      className="overflow-hidden rounded-[6px]"
+      className={`flex flex-col overflow-hidden rounded-[6px] ${fillHeight ? 'h-full w-full' : ''}`}
       style={{
         border: isDarkSurface ? '1px solid #2E323B' : '1px solid var(--border-hairline)',
         backgroundColor: isDarkSurface ? '#1E1E1E' : '#FAFAFA',
@@ -145,7 +157,7 @@ export function DiffCodeEditor({
     >
       {/* Diff header bar */}
       <div
-        className="no-select flex items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
+        className="no-select flex shrink-0 items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
         style={{
           backgroundColor: isDarkSurface ? '#252526' : '#F2F1EC',
           borderBottom: isDarkSurface ? '1px solid #33363E' : '1px solid var(--border-hairline)',
@@ -188,7 +200,11 @@ export function DiffCodeEditor({
         </button>
       </div>
 
-      <div ref={containerRef} style={{ height: `${height}px` }} className="w-full" />
+      <div
+        ref={containerRef}
+        style={fillHeight ? undefined : { height: `${height}px` }}
+        className={fillHeight ? 'min-h-0 flex-1 w-full' : 'w-full'}
+      />
     </div>
   );
 }

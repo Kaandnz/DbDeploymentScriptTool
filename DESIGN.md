@@ -123,7 +123,7 @@ components:
 
 ## Components
 
-- **CodeBlockEditor (`Monaco Editor` + `sql-formatter`):** Offline bundled VS Code editor with authentic `VS Code Dark+` (`#1E1E1E`, default) and `VS Code Light+` toggle, enhanced T-SQL (MSSQL) and PostgreSQL Monarch tokenizers (`SELECT`/`TOP`/`NOLOCK`/`DECLARE`/`CONCURRENTLY`/`RETURNING`, built-in functions, data types, `@variables`), SQL IntelliSense autocomplete, built-in `⌘F` find/replace, bracket pair colorization, one-click `Formatla` (`⌘⇧F`) for SQL/JSON, and guarded value synchronization so switching notes never triggers phantom saves.
+- **CodeBlockEditor & DiffCodeEditor (`Monaco Editor`):** Offline bundled VS Code editor with authentic `VS Code Dark+` (`#1E1E1E`, default) and `VS Code Light+` toggle, enhanced T-SQL (MSSQL) and PostgreSQL Monarch tokenizers (`SELECT`/`TOP`/`NOLOCK`/`DECLARE`/`CONCURRENTLY`/`RETURNING`, built-in functions, data types, `@variables`), SQL IntelliSense autocomplete, built-in `⌘F` find/replace, bracket pair colorization, one-click fullscreen expand (`Büyüt` / `Esc`) for code and side-by-side Diff, and guarded value synchronization so switching notes never triggers phantom saves.
 - **Inline NoteDetail Workbench:** Direct auto-saving document workbench (550ms debounce + `⌘S`) with 3-step lifecycle stepper, uniform `34px` metadata strip, Script/Rollback tabs, and copy-to-advance inline micro-action (`⌘⇧C`).
 - **Command Palette (`⌘K`) & Quick Capture (`⌘N`):** Keyboard-driven overlays with `⌘↵` save and `Esc` dismiss.
 

@@ -44,7 +44,7 @@ Birden fazla repoda aynı anda geliştirme yaparken canlı geçiş (*deployment*
     </td>
     <td width="50%">
       <strong>Koyu Tema + SQL Server Agent Job Editörü</strong><br />
-      Offline Monaco Editor (VS Code Dark+ / Light+), MSSQL T-SQL & PostgreSQL renklendirme, otomatik tamamlama ve tek tık <code>Formatla</code>.
+      Offline Monaco Editor (VS Code Dark+ / Light+), MSSQL T-SQL & PostgreSQL renklendirme, otomatik tamamlama ve tam ekran <code>Büyüt</code> modu.
       <br /><br />
       <img src="docs/screenshots/workspace-dark.png" alt="Koyu Tema ve SQL Job Editörü" width="100%" />
     </td>
@@ -79,7 +79,7 @@ Birden fazla repoda aynı anda geliştirme yaparken canlı geçiş (*deployment*
 | --- | --- |
 | **Repo & Hedef DB Etiketi** | Her repo için bekleyen iş sayısı, riskli adım uyarısı ve varsayılan `MSSQL` olmak üzere özelleştirilebilir hedef DB/ortam etiketi (`MSSQL-Core`, `PG-Billing`, `Redis-Prod`...). |
 | **Aşama Omurgası (`PRE → DEPLOY → POST`)** | Deploy öncesi, sırası ve sonrası sıralama + **sürükle-bırak** ile tam çalışma sırasını kilitleme. |
-| **VS Code (Monaco) Editör + Formatla** | Tamamen offline Monaco Editor (`VS Code Dark+` / `Light+`), **MSSQL (T-SQL)** ve **PostgreSQL** renklendirme, IntelliSense otomatik tamamlama, `⌘F` bul/değiştir ve tek tık `Formatla` (`⌘⇧F`). |
+| **VS Code (Monaco) Editör + Tam Ekran** | Tamamen offline Monaco Editor (`VS Code Dark+` / `Light+`), **MSSQL (T-SQL)** ve **PostgreSQL** renklendirme, IntelliSense otomatik tamamlama, `⌘F` bul/değiştir ve tek tık tam ekran `Büyüt` modu. |
 | **SP & SQL Job + Diff Karşılaştırma** | `SQL`, `SP`, `JOB`, `CLI`, `CFG`, `ADIM` iş türleri; SP ve SQL Job için hazır şablonlar; **Eski Yedek / Rollback** sekmesi ve yan yana **Karşılaştır (Diff)** görünümü. |
 | **Güvenli Yaşam Döngüsü** | `Bekliyor` → `Test / Stage OK` → `Canlı OK` geçişlerinde hedef DB ve risk uyarısıyla onay penceresi; kopyalama sonrası hızlı durum ilerletme. |
 | **Canlı Geçiş Modu & Tarihçe** | Çoklu repo seçimi, canlı ilerleme çubuğu, tek tık **Markdown Kopyala** (Slack/Teams uyumlu) ve kalıcı **Geçiş Geçmişi** raporları. |
@@ -110,7 +110,7 @@ Uygulama Electron şişkinliği olmadan, tek bir `.NET 10` süreci içinde göm�
 
 ```mermaid
 flowchart LR
-    UI["React 19 + TypeScript + Tailwind v4\nMonaco Editor & Diff + sql-formatter"]
+    UI["React 19 + TypeScript + Tailwind v4\nMonaco Editor & Side-by-Side Diff"]
     Host["Photino.NET Masaüstü Kabuğu\nmacOS WKWebView (+ AppKit NSMenu) / Windows WebView2"]
     API["Gömülü ASP.NET Core Minimal API\n(127.0.0.1 ephemeral port)"]
     DB[("Yerel SQLite\ngecis-notlari.db")]
@@ -133,7 +133,7 @@ flowchart LR
 ├── frontend/                 # React 19 + TypeScript + Tailwind v4 + Monaco Editor
 │   └── src/
 │       ├── components/       # Sidebar, NoteList, NoteDetail, DiffCodeEditor, ReleaseMode, ReleaseHistory...
-│       ├── utils/            # monacoSetup.ts (T-SQL / PG / Format), format.ts
+│       ├── utils/            # monacoSetup.ts (T-SQL / PG), format.ts
 │       └── styles/tokens.css # Açık ("Uçuş Kontrol Defteri") & Koyu tema tokenları
 ├── scripts/                  # İkon üretimi + macOS .app & Windows tek dosya .exe paketleme
 └── docs/                     # Ekran görüntüleri ve görseller
@@ -148,10 +148,10 @@ flowchart LR
 | `⌘N` / `Ctrl+N` | Yeni geçiş notu ekle (Quick Capture) |
 | `⌘K` / `Ctrl+K` | Komut paleti (not, repo ve hızlı işlemler) |
 | `⌘⇧R` / `Ctrl+Shift+R` | Canlı Geçiş Modu'nu aç / kapat |
-| `⌘⇧F` / `Shift+Alt+F` | SQL / JSON kodunu otomatik formatla |
 | `⌘⇧C` / `Ctrl+Shift+C` | Aktif scripti panoya kopyala |
 | `⌘S` / `Ctrl+S` | Anında kaydet (otomatik kayıt da aktiftir) |
 | `⌘F` / `Ctrl+F` | Kod editörü içinde bul / değiştir |
+| `Esc` | Tam ekran kod/karşılaştırma görünümünü veya pencereyi kapat |
 | `↑` / `↓` | Not listesinde hızlı gezinme |
 
 ---

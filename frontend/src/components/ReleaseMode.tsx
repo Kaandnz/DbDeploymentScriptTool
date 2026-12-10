@@ -11,6 +11,8 @@ import {
   FileText,
   GitCompareArrows,
   History,
+  Maximize2,
+  Minimize2,
   RotateCcw,
 } from 'lucide-react';
 import { api } from '../api/client';
@@ -67,6 +69,10 @@ export function ReleaseMode({
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   const [openRollbackIds, setOpenRollbackIds] = useState<Record<string, boolean>>({});
   const [openDiffIds, setOpenDiffIds] = useState<Record<string, boolean>>({});
+  const [expandedView, setExpandedView] = useState<{
+    note: ReleaseNote;
+    tab: 'script' | 'rollback' | 'diff';
+  } | null>(null);
 
   // Inline report save bar
   const [showReportForm, setShowReportForm] = useState(false);
@@ -80,6 +86,21 @@ export function ReleaseMode({
   useEffect(() => {
     setSelectedRepoIds((prev) => (prev.length > 0 ? prev : defaultSelectedIds));
   }, [defaultSelectedIds]);
+
+  useEffect(() => {
+    if (!expandedView) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        const findWidgetOpen = document.querySelector('.monaco-editor .find-widget.visible');
+        if (!findWidgetOpen) {
+          e.preventDefault();
+          setExpandedView(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expandedView]);
 
   useEffect(() => {
     let active = true;
@@ -868,6 +889,26 @@ export function ReleaseMode({
                                     <button
                                       type="button"
                                       onClick={() =>
+                                        setExpandedView({
+                                          note,
+                                          tab: showDiff && hasRollback ? 'diff' : 'script',
+                                        })
+                                      }
+                                      title="Tam ekran büyüt"
+                                      className="flex items-center gap-1 rounded-[4px] px-2 py-1 text-[11.5px] font-medium"
+                                      style={{
+                                        backgroundColor: 'var(--bg-canvas)',
+                                        color: 'var(--ink-secondary)',
+                                        border: '1px solid var(--border-hairline)',
+                                      }}
+                                    >
+                                      <Maximize2 size={11.5} />
+                                      <span>Büyüt</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() =>
                                         void handleCopyScript(note.id, note.scriptContent)
                                       }
                                       className="flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-[12px] font-medium transition-colors"
@@ -906,7 +947,7 @@ export function ReleaseMode({
                                     editorTheme={editorTheme}
                                     originalLabel={note.kind === 'sp' ? 'Eski SP Yedeği' : 'Rollback / Yedek'}
                                     modifiedLabel={note.kind === 'sp' ? 'Yeni SP' : 'Yeni Script'}
-                                    height={260}
+                                    height={340}
                                   />
                                 ) : (
                                   <CodeBlockEditor
@@ -985,6 +1026,207 @@ export function ReleaseMode({
           )}
         </div>
       </div>
+
+      {/* Expanded Fullscreen Script & Diff Viewer */}
+      {expandedView && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+          style={{ backgroundColor: 'var(--overlay-scrim)' }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setExpandedView(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Genişletilmiş geçiş scripti ve karşılaştırma"
+            className="flex h-full w-full flex-col overflow-hidden rounded-[8px]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              boxShadow: 'var(--overlay-shadow)',
+              border: '1px solid var(--border-strong)',
+            }}
+          >
+            <div
+              className="no-select flex shrink-0 flex-wrap items-center justify-between gap-2.5 px-4 py-2.5"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderBottom: '1px solid var(--border-hairline)',
+              }}
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+                  style={{ backgroundColor: expandedView.note.repoColor }}
+                />
+                <span
+                  className="shrink-0 text-[12px] font-medium"
+                  style={{ color: 'var(--ink-secondary)' }}
+                >
+                  {expandedView.note.repoName}
+                </span>
+                <span style={{ color: 'var(--border-strong)' }}>/</span>
+                <h2
+                  className="truncate text-[13.5px] font-semibold"
+                  style={{ color: 'var(--ink-primary)' }}
+                >
+                  {expandedView.note.title}
+                </h2>
+                {expandedView.note.targetDb && (
+                  <span
+                    className="font-mono-tech inline-flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--status-stage-bg)',
+                      color: 'var(--status-stage)',
+                      border: '1px solid var(--status-stage-border)',
+                    }}
+                  >
+                    <Database size={10} />
+                    <span>{expandedView.note.targetDb}</span>
+                  </span>
+                )}
+              </div>
+
+              {expandedView.note.rollbackContent.trim().length > 0 && (
+                <div
+                  className="inline-flex shrink-0 items-center rounded-[6px] p-0.5"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    border: '1px solid var(--border-hairline)',
+                  }}
+                >
+                  {(
+                    [
+                      {
+                        key: 'script',
+                        label: expandedView.note.kind === 'sp' ? 'Yeni SP' : 'Script',
+                      },
+                      {
+                        key: 'rollback',
+                        label:
+                          expandedView.note.kind === 'sp' ? 'Eski SP Yedeği' : 'Rollback / Yedek',
+                      },
+                      { key: 'diff', label: 'Karşılaştır' },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      onClick={() => setExpandedView({ note: expandedView.note, tab: t.key })}
+                      className="rounded-[5px] px-2.5 py-1 text-[12px] font-medium transition-colors"
+                      style={
+                        expandedView.tab === t.key
+                          ? {
+                              backgroundColor: 'var(--bg-surface)',
+                              color: 'var(--ink-primary)',
+                              border: '1px solid var(--border-hairline)',
+                            }
+                          : {
+                              color: 'var(--ink-secondary)',
+                              border: '1px solid transparent',
+                            }
+                      }
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const isRb = expandedView.tab === 'rollback';
+                    void handleCopyScript(
+                      isRb ? `${expandedView.note.id}-rb-exp` : `${expandedView.note.id}-exp`,
+                      isRb ? expandedView.note.rollbackContent : expandedView.note.scriptContent
+                    );
+                  }}
+                  className="flex h-[30px] items-center gap-1.5 rounded-[5px] px-3 text-[12px] font-medium"
+                  style={
+                    copiedId ===
+                    (expandedView.tab === 'rollback'
+                      ? `${expandedView.note.id}-rb-exp`
+                      : `${expandedView.note.id}-exp`)
+                      ? { backgroundColor: 'var(--status-live)', color: '#FFFFFF' }
+                      : {
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--accent-primary-ink)',
+                        }
+                  }
+                >
+                  {copiedId ===
+                  (expandedView.tab === 'rollback'
+                    ? `${expandedView.note.id}-rb-exp`
+                    : `${expandedView.note.id}-exp`) ? (
+                    <>
+                      <Check size={13} strokeWidth={2.4} />
+                      <span>Kopyalandı</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={13} strokeWidth={1.8} />
+                      <span>
+                        {expandedView.tab === 'rollback' ? 'Yedeği Kopyala' : 'Scripti Kopyala'}
+                      </span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setExpandedView(null)}
+                  title="Normal görünüme dön (Esc)"
+                  className="flex h-[30px] items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] font-medium"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    color: 'var(--ink-primary)',
+                    border: '1px solid var(--border-strong)',
+                  }}
+                >
+                  <Minimize2 size={13} strokeWidth={1.9} />
+                  <span>Küçült</span>
+                  <span
+                    className="font-mono-tech hidden text-[10px] sm:inline"
+                    style={{ color: 'var(--ink-muted)' }}
+                  >
+                    Esc
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 p-3" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+              {expandedView.tab === 'diff' && expandedView.note.rollbackContent.trim() ? (
+                <DiffCodeEditor
+                  original={expandedView.note.rollbackContent}
+                  modified={expandedView.note.scriptContent}
+                  language={expandedView.note.scriptLanguage}
+                  editorTheme={editorTheme}
+                  originalLabel={
+                    expandedView.note.kind === 'sp' ? 'Eski SP Yedeği' : 'Rollback / Yedek'
+                  }
+                  modifiedLabel={expandedView.note.kind === 'sp' ? 'Yeni SP' : 'Yeni Script'}
+                  fillHeight
+                />
+              ) : (
+                <CodeBlockEditor
+                  value={
+                    expandedView.tab === 'rollback'
+                      ? expandedView.note.rollbackContent
+                      : expandedView.note.scriptContent
+                  }
+                  language={expandedView.note.scriptLanguage}
+                  editorTheme={editorTheme}
+                  readOnly
+                  fillHeight
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

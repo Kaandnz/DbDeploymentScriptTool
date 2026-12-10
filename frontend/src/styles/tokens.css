@@ -163,6 +163,11 @@ select {
   outline-offset: 1px;
 }
 
+.monaco-editor :focus-visible,
+.monaco-diff-editor :focus-visible {
+  outline: none;
+}
+
 /* Native-feeling subtle scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

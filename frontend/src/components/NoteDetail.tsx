@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  AlignLeft,
   ArrowRight,
   Check,
   Copy,
@@ -12,6 +11,8 @@ import {
   GitBranch,
   GitCompareArrows,
   Link2,
+  Maximize2,
+  Minimize2,
   Moon,
   RotateCcw,
   Sun,
@@ -36,7 +37,6 @@ import {
   copyToClipboard,
   formatShortDate,
 } from '../utils/format';
-import { canFormatLanguage, formatCode } from '../utils/monacoSetup';
 import { CodeBlockEditor, type CodeEditorTheme } from './CodeBlockEditor';
 import { DiffCodeEditor } from './DiffCodeEditor';
 
@@ -107,7 +107,7 @@ export function NoteDetail({
   const [activeTab, setActiveTab] = useState<'script' | 'rollback' | 'diff'>('script');
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [copiedTab, setCopiedTab] = useState<'script' | 'rollback' | null>(null);
-  const [formatError, setFormatError] = useState<string | null>(null);
+  const [codeExpanded, setCodeExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const noteIdRef = useRef<string | null>(note?.id ?? null);
@@ -120,6 +120,7 @@ export function NoteDetail({
       noteIdRef.current = null;
       dirtyRef.current = false;
       setDraft(null);
+      setCodeExpanded(false);
       setConfirmDelete(false);
       return;
     }
@@ -132,7 +133,7 @@ export function NoteDetail({
       setActiveTab('script');
       setSaveState('idle');
       setCopiedTab(null);
-      setFormatError(null);
+      setCodeExpanded(false);
       setConfirmDelete(false);
     } else if (!dirtyRef.current) {
       setDraft(toDraft(note));
@@ -201,6 +202,14 @@ export function NoteDetail({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && codeExpanded) {
+        const findWidgetOpen = document.querySelector('.monaco-editor .find-widget.visible');
+        if (!findWidgetOpen) {
+          e.preventDefault();
+          setCodeExpanded(false);
+          return;
+        }
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         if (note && draft) {
           e.preventDefault();
@@ -221,7 +230,7 @@ export function NoteDetail({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note, draft, activeTab]);
+  }, [note, draft, activeTab, codeExpanded]);
 
   useEffect(() => {
     return () => {
@@ -239,22 +248,6 @@ export function NoteDetail({
       setCopiedTab(tab);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = window.setTimeout(() => setCopiedTab(null), 6500);
-    }
-  };
-
-  const handleFormatActiveCode = () => {
-    if (!draft) return;
-    const field = activeTab === 'rollback' ? 'rollbackContent' : 'scriptContent';
-    const current = draft[field];
-    if (!current.trim()) return;
-    const result = formatCode(current, draft.scriptLanguage);
-    if (result.error) {
-      setFormatError(result.error);
-      return;
-    }
-    setFormatError(null);
-    if (result.formatted !== current) {
-      updateField(field, result.formatted);
     }
   };
 
@@ -382,6 +375,7 @@ export function NoteDetail({
   const backupTabLabel = isSp ? 'Eski SP Yedeği' : 'Rollback / Yedek';
   const showTemplateButton = !!KIND_TEMPLATES[draft.kind] && !draft.scriptContent.trim();
   const copyTargetTab = activeTab === 'rollback' ? 'rollback' : 'script';
+  const currentRepo = repos.find((r) => r.id === draft.repoId);
 
   return (
     <main
@@ -872,10 +866,7 @@ export function NoteDetail({
 
                 <select
                   value={draft.scriptLanguage}
-                  onChange={(e) => {
-                    setFormatError(null);
-                    updateField('scriptLanguage', e.target.value as ScriptLanguage);
-                  }}
+                  onChange={(e) => updateField('scriptLanguage', e.target.value as ScriptLanguage)}
                   aria-label="Kod dili"
                   className="font-mono-tech h-[30px] rounded-[5px] px-2 text-[11.5px]"
                   style={{
@@ -891,27 +882,20 @@ export function NoteDetail({
                   ))}
                 </select>
 
-                {activeTab !== 'diff' && canFormatLanguage(draft.scriptLanguage) && (
-                  <button
-                    type="button"
-                    onClick={handleFormatActiveCode}
-                    disabled={
-                      !(
-                        activeTab === 'script' ? draft.scriptContent : draft.rollbackContent
-                      ).trim()
-                    }
-                    title="SQL / JSON kodunu formatla (⌘⇧F)"
-                    className="flex h-[30px] items-center gap-1 rounded-[5px] px-2.5 text-[11.5px] font-medium transition-colors disabled:opacity-40"
-                    style={{
-                      backgroundColor: 'var(--bg-surface-subtle)',
-                      color: 'var(--ink-primary)',
-                      border: '1px solid var(--border-hairline)',
-                    }}
-                  >
-                    <AlignLeft size={12.5} strokeWidth={1.9} />
-                    <span>Formatla</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setCodeExpanded(true)}
+                  title="Kod ve karşılaştırma alanını tam ekran büyüt"
+                  className="flex h-[30px] items-center gap-1.5 rounded-[5px] px-2.5 text-[11.5px] font-medium transition-colors"
+                  style={{
+                    backgroundColor: 'var(--bg-surface-subtle)',
+                    color: 'var(--ink-primary)',
+                    border: '1px solid var(--border-hairline)',
+                  }}
+                >
+                  <Maximize2 size={12.5} strokeWidth={1.9} />
+                  <span>Büyüt</span>
+                </button>
 
                 <button
                   type="button"
@@ -974,47 +958,58 @@ export function NoteDetail({
               </div>
             </div>
 
-            {formatError && (
-              <p className="text-[11.5px] font-medium" style={{ color: 'var(--status-danger)' }}>
-                {formatError}
-              </p>
-            )}
-
-            {activeTab === 'script' ? (
+            {codeExpanded ? (
+              <div
+                className="flex h-[320px] flex-col items-center justify-center rounded-[6px] text-center"
+                style={{
+                  backgroundColor: 'var(--bg-surface-subtle)',
+                  border: '1px dashed var(--border-strong)',
+                }}
+              >
+                <p className="text-[12.5px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
+                  Kod alanı geniş görünümde açık
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCodeExpanded(false)}
+                  className="mt-2.5 flex items-center gap-1.5 rounded-[5px] px-3 py-1.5 text-[12px] font-medium"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--ink-primary)',
+                    border: '1px solid var(--border-hairline)',
+                  }}
+                >
+                  <Minimize2 size={12.5} />
+                  <span>Normal Görünüme Dön</span>
+                </button>
+              </div>
+            ) : activeTab === 'script' ? (
               <CodeBlockEditor
                 value={draft.scriptContent}
                 language={draft.scriptLanguage}
                 editorTheme={editorTheme}
-                onFormatError={setFormatError}
-                onChange={(next) => {
-                  if (formatError) setFormatError(null);
-                  updateField('scriptContent', next);
-                }}
+                onChange={(next) => updateField('scriptContent', next)}
                 placeholder={
                   isSp
                     ? 'Canlıya alınacak yeni Stored Procedure (CREATE OR ALTER PROCEDURE ...) kodunu yapıştır...'
                     : 'Canlı geçişte çalıştırılacak SQL, SQL Job, CLI komutu veya yapılandırmayı yaz...'
                 }
-                minHeight={240}
-                maxHeight={460}
+                minHeight={260}
+                maxHeight={520}
               />
             ) : activeTab === 'rollback' ? (
               <CodeBlockEditor
                 value={draft.rollbackContent}
                 language={draft.scriptLanguage}
                 editorTheme={editorTheme}
-                onFormatError={setFormatError}
-                onChange={(next) => {
-                  if (formatError) setFormatError(null);
-                  updateField('rollbackContent', next);
-                }}
+                onChange={(next) => updateField('rollbackContent', next)}
                 placeholder={
                   isSp
                     ? 'Canlıdaki ESKİ Stored Procedure yedeğini buraya yapıştır — hem yedek kalır hem Karşılaştır sekmesinde farkları görürsün...'
                     : 'İşlem ters giderse geri alma (rollback) scriptini veya eski yedeği buraya yapıştır...'
                 }
-                minHeight={240}
-                maxHeight={460}
+                minHeight={260}
+                maxHeight={520}
               />
             ) : !hasRollback ? (
               <div
@@ -1053,7 +1048,7 @@ export function NoteDetail({
                 originalLabel={backupTabLabel}
                 modifiedLabel={scriptTabLabel}
                 onChangeModified={(next) => updateField('scriptContent', next)}
-                height={360}
+                height={420}
               />
             )}
           </div>
@@ -1149,6 +1144,337 @@ export function NoteDetail({
           </div>
         </div>
       </div>
+
+      {/* Expanded Full-Window Code & Compare Overlay */}
+      {codeExpanded && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+          style={{ backgroundColor: 'var(--overlay-scrim)' }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setCodeExpanded(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Genişletilmiş kod ve karşılaştırma editörü"
+            className="flex h-full w-full flex-col overflow-hidden rounded-[8px]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              boxShadow: 'var(--overlay-shadow)',
+              border: '1px solid var(--border-strong)',
+            }}
+          >
+            {/* Expanded Header */}
+            <div
+              className="no-select flex shrink-0 flex-wrap items-center justify-between gap-2.5 px-4 py-2.5"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderBottom: '1px solid var(--border-hairline)',
+              }}
+            >
+              {/* Left: Title + Repo + Target DB */}
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                {currentRepo && (
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+                    style={{ backgroundColor: currentRepo.color }}
+                    title={currentRepo.name}
+                  />
+                )}
+                <h2
+                  className="truncate text-[13.5px] font-semibold"
+                  style={{ color: 'var(--ink-primary)' }}
+                  title={draft.title}
+                >
+                  {draft.title || 'Başlıksız Geçiş Notu'}
+                </h2>
+                {draft.targetDb && (
+                  <span
+                    className="font-mono-tech inline-flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--status-stage-bg)',
+                      color: 'var(--status-stage)',
+                      border: '1px solid var(--status-stage-border)',
+                    }}
+                  >
+                    <Database size={10} />
+                    <span>{draft.targetDb}</span>
+                  </span>
+                )}
+                {saveState !== 'idle' && (
+                  <span
+                    className="hidden shrink-0 text-[11px] md:inline"
+                    style={{
+                      color:
+                        saveState === 'error' ? 'var(--status-danger)' : 'var(--ink-muted)',
+                    }}
+                  >
+                    {saveState === 'saving'
+                      ? 'Kaydediliyor…'
+                      : saveState === 'saved'
+                        ? 'Kaydedildi'
+                        : 'Başlık boş olamaz'}
+                  </span>
+                )}
+              </div>
+
+              {/* Center: Tabs */}
+              <div
+                className="inline-flex shrink-0 items-center rounded-[6px] p-0.5"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  border: '1px solid var(--border-hairline)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('script')}
+                  className="rounded-[5px] px-2.5 py-1 text-[12px] font-medium transition-colors"
+                  style={
+                    activeTab === 'script'
+                      ? {
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--ink-primary)',
+                          border: '1px solid var(--border-hairline)',
+                        }
+                      : {
+                          color: 'var(--ink-secondary)',
+                          border: '1px solid transparent',
+                        }
+                  }
+                >
+                  {scriptTabLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('rollback')}
+                  className="flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-[12px] font-medium transition-colors"
+                  style={
+                    activeTab === 'rollback'
+                      ? {
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--ink-primary)',
+                          border: '1px solid var(--border-hairline)',
+                        }
+                      : {
+                          color: 'var(--ink-secondary)',
+                          border: '1px solid transparent',
+                        }
+                  }
+                >
+                  <RotateCcw size={12} strokeWidth={1.8} />
+                  <span>{backupTabLabel}</span>
+                  {hasRollback && (
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: 'var(--accent-signal)' }}
+                    />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('diff')}
+                  className="flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-[12px] font-medium transition-colors"
+                  style={
+                    activeTab === 'diff'
+                      ? {
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--ink-primary)',
+                          border: '1px solid var(--border-hairline)',
+                        }
+                      : {
+                          color: 'var(--ink-secondary)',
+                          border: '1px solid transparent',
+                        }
+                  }
+                >
+                  <GitCompareArrows size={12.5} strokeWidth={1.8} />
+                  <span>Karşılaştır</span>
+                </button>
+              </div>
+
+              {/* Right Controls */}
+              <div className="flex shrink-0 items-center gap-1.5">
+                <select
+                  value={draft.scriptLanguage}
+                  onChange={(e) => updateField('scriptLanguage', e.target.value as ScriptLanguage)}
+                  aria-label="Kod dili"
+                  className="font-mono-tech h-[30px] rounded-[5px] px-2 text-[11.5px]"
+                  style={{
+                    backgroundColor: 'var(--bg-input)',
+                    color: 'var(--ink-secondary)',
+                    border: '1px solid var(--border-hairline)',
+                  }}
+                >
+                  {(Object.keys(LANGUAGE_META) as ScriptLanguage[]).map((lang) => (
+                    <option key={lang} value={lang}>
+                      {LANGUAGE_META[lang]}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={onToggleEditorTheme}
+                  title={
+                    editorTheme === 'vscode-dark-plus'
+                      ? 'Kod editörü: VS Code Dark+ (Light+ için tıkla)'
+                      : 'Kod editörü: VS Code Light+ (Dark+ için tıkla)'
+                  }
+                  className="flex h-[30px] w-[30px] items-center justify-center rounded-[5px] transition-colors"
+                  style={{
+                    backgroundColor: 'var(--bg-surface-subtle)',
+                    color: 'var(--ink-secondary)',
+                    border: '1px solid var(--border-hairline)',
+                  }}
+                >
+                  {editorTheme === 'vscode-dark-plus' ? (
+                    <Sun size={13} strokeWidth={1.8} />
+                  ) : (
+                    <Moon size={13} strokeWidth={1.8} />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(copyTargetTab)}
+                  disabled={
+                    !(
+                      copyTargetTab === 'script' ? draft.scriptContent : draft.rollbackContent
+                    ).trim()
+                  }
+                  title="Panoya kopyala (⌘⇧C)"
+                  className="flex h-[30px] items-center gap-1.5 rounded-[5px] px-3 text-[12px] font-medium transition-colors disabled:opacity-40"
+                  style={
+                    copiedTab === copyTargetTab
+                      ? {
+                          backgroundColor: 'var(--status-live)',
+                          color: '#FFFFFF',
+                        }
+                      : {
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--accent-primary-ink)',
+                        }
+                  }
+                >
+                  {copiedTab === copyTargetTab ? (
+                    <>
+                      <Check size={13} strokeWidth={2.4} />
+                      <span>Kopyalandı</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={13} strokeWidth={1.8} />
+                      <span>
+                        {copyTargetTab === 'script' ? 'Scripti Kopyala' : 'Yedeği Kopyala'}
+                      </span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCodeExpanded(false)}
+                  title="Normal görünüme dön (Esc)"
+                  className="flex h-[30px] items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] font-medium transition-colors"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    color: 'var(--ink-primary)',
+                    border: '1px solid var(--border-strong)',
+                  }}
+                >
+                  <Minimize2 size={13} strokeWidth={1.9} />
+                  <span>Küçült</span>
+                  <span
+                    className="font-mono-tech hidden text-[10px] sm:inline"
+                    style={{ color: 'var(--ink-muted)' }}
+                  >
+                    Esc
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Expanded Editor / Diff Surface */}
+            <div className="min-h-0 flex-1 p-3" style={{ backgroundColor: 'var(--bg-canvas)' }}>
+              {activeTab === 'script' ? (
+                <CodeBlockEditor
+                  value={draft.scriptContent}
+                  language={draft.scriptLanguage}
+                  editorTheme={editorTheme}
+                  onChange={(next) => updateField('scriptContent', next)}
+                  placeholder={
+                    isSp
+                      ? 'Canlıya alınacak yeni Stored Procedure (CREATE OR ALTER PROCEDURE ...) kodunu yapıştır...'
+                      : 'Canlı geçişte çalıştırılacak SQL, SQL Job, CLI komutu veya yapılandırmayı yaz...'
+                  }
+                  fillHeight
+                />
+              ) : activeTab === 'rollback' ? (
+                <CodeBlockEditor
+                  value={draft.rollbackContent}
+                  language={draft.scriptLanguage}
+                  editorTheme={editorTheme}
+                  onChange={(next) => updateField('rollbackContent', next)}
+                  placeholder={
+                    isSp
+                      ? 'Canlıdaki ESKİ Stored Procedure yedeğini buraya yapıştır — hem yedek kalır hem Karşılaştır sekmesinde farkları görürsün...'
+                      : 'İşlem ters giderse geri alma (rollback) scriptini veya eski yedeği buraya yapıştır...'
+                  }
+                  fillHeight
+                />
+              ) : !hasRollback ? (
+                <div
+                  className="flex h-full flex-col items-center justify-center rounded-[6px] px-6 text-center"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px dashed var(--border-strong)',
+                  }}
+                >
+                  <GitCompareArrows
+                    size={22}
+                    strokeWidth={1.7}
+                    style={{ color: 'var(--ink-muted)' }}
+                  />
+                  <p
+                    className="mt-2.5 text-[13.5px] font-semibold"
+                    style={{ color: 'var(--ink-primary)' }}
+                  >
+                    Karşılaştırma için önce eski yedeği ekle
+                  </p>
+                  <p className="mt-1 max-w-[420px] text-[12px]" style={{ color: 'var(--ink-muted)' }}>
+                    Canlıdaki mevcut SP veya scriptin yedeğini "{backupTabLabel}" sekmesine yapıştır;
+                    tüm eklenen/silinen satırlar burada yan yana VS Code Diff görünümünde açılır.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('rollback')}
+                    className="mt-3.5 rounded-[5px] px-3 py-1.5 text-[12px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--accent-primary)',
+                      color: 'var(--accent-primary-ink)',
+                    }}
+                  >
+                    {backupTabLabel} Sekmesine Git
+                  </button>
+                </div>
+              ) : (
+                <DiffCodeEditor
+                  original={draft.rollbackContent}
+                  modified={draft.scriptContent}
+                  language={draft.scriptLanguage}
+                  editorTheme={editorTheme}
+                  originalLabel={backupTabLabel}
+                  modifiedLabel={scriptTabLabel}
+                  onChangeModified={(next) => updateField('scriptContent', next)}
+                  fillHeight
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import type { ScriptLanguage } from '../types';
-import {
-  canFormatLanguage,
-  ensureMonacoInitialized,
-  formatCode,
-  mapToMonacoLanguage,
-} from '../utils/monacoSetup';
+import { ensureMonacoInitialized, mapToMonacoLanguage } from '../utils/monacoSetup';
 
 export type CodeEditorTheme = 'vscode-dark-plus' | 'vscode-light-plus';
 
@@ -14,11 +9,11 @@ interface CodeBlockEditorProps {
   value: string;
   language: ScriptLanguage;
   onChange?: (next: string) => void;
-  onFormatError?: (message: string | null) => void;
   readOnly?: boolean;
   placeholder?: string;
   minHeight?: number;
   maxHeight?: number;
+  fillHeight?: boolean;
   editorTheme?: CodeEditorTheme;
 }
 
@@ -26,24 +21,20 @@ export function CodeBlockEditor({
   value,
   language,
   onChange,
-  onFormatError,
   readOnly = false,
   placeholder = 'Script, komut veya adım detaylarını buraya yazın...',
   minHeight = 180,
   maxHeight = 420,
+  fillHeight = false,
   editorTheme = 'vscode-dark-plus',
 }: CodeBlockEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const onChangeRef = useRef(onChange);
-  const onFormatErrorRef = useRef(onFormatError);
-  const languageRef = useRef(language);
   const isSyncingRef = useRef(false);
   const [contentHeight, setContentHeight] = useState(minHeight);
 
   onChangeRef.current = onChange;
-  onFormatErrorRef.current = onFormatError;
-  languageRef.current = language;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -92,20 +83,23 @@ export function CodeBlockEditor({
         verticalScrollbarSize: 8,
         horizontalScrollbarSize: 8,
         useShadows: false,
-        alwaysConsumeMouseWheel: false,
+        alwaysConsumeMouseWheel: fillHeight,
       },
     });
 
     editorRef.current = editor;
 
-    const updateDynamicHeight = () => {
-      const measured = editor.getContentHeight();
-      const clamped = Math.max(minHeight, Math.min(maxHeight, measured));
-      setContentHeight(clamped);
-    };
+    let contentSizeSub: monaco.IDisposable | null = null;
+    if (!fillHeight) {
+      const updateDynamicHeight = () => {
+        const measured = editor.getContentHeight();
+        const clamped = Math.max(minHeight, Math.min(maxHeight, measured));
+        setContentHeight(clamped);
+      };
 
-    const contentSizeSub = editor.onDidContentSizeChange(updateDynamicHeight);
-    updateDynamicHeight();
+      contentSizeSub = editor.onDidContentSizeChange(updateDynamicHeight);
+      updateDynamicHeight();
+    }
 
     const changeSub = editor.onDidChangeModelContent(() => {
       if (!isSyncingRef.current && onChangeRef.current) {
@@ -121,46 +115,15 @@ export function CodeBlockEditor({
       editor.trigger('keyboard', 'editor.action.selectAll', null);
     });
 
-    // Shift+Alt+F and Cmd/Ctrl+Shift+F format action inside Monaco
-    editor.addAction({
-      id: 'gecis-notlari-format-code',
-      label: 'Kodu Formatla (SQL / JSON)',
-      keybindings: [
-        monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF,
-        monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF,
-      ],
-      run: (ed) => {
-        if (ed.getOption(monaco.editor.EditorOption.readOnly)) return;
-        const lang = languageRef.current;
-        if (!canFormatLanguage(lang)) return;
-        const current = ed.getValue();
-        const res = formatCode(current, lang);
-        if (res.error) {
-          onFormatErrorRef.current?.(res.error);
-          return;
-        }
-        onFormatErrorRef.current?.(null);
-        if (res.formatted !== current) {
-          ed.executeEdits('format', [
-            {
-              range: ed.getModel()!.getFullModelRange(),
-              text: res.formatted,
-              forceMoveMarkers: true,
-            },
-          ]);
-        }
-      },
-    });
-
     return () => {
       changeSub.dispose();
-      contentSizeSub.dispose();
+      contentSizeSub?.dispose();
       editor.dispose();
       model.dispose();
       editorRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readOnly, minHeight, maxHeight]);
+  }, [readOnly, minHeight, maxHeight, fillHeight]);
 
   // Sync external value without triggering phantom onChange
   useEffect(() => {
@@ -193,9 +156,9 @@ export function CodeBlockEditor({
 
   return (
     <div
-      className="relative w-full overflow-hidden rounded-[6px]"
+      className={`relative w-full overflow-hidden rounded-[6px] ${fillHeight ? 'h-full flex-1' : ''}`}
       style={{
-        height: `${contentHeight}px`,
+        height: fillHeight ? '100%' : `${contentHeight}px`,
         backgroundColor: isDarkSurface ? '#1E1E1E' : '#FAFAFA',
         border: isDarkSurface
           ? '1px solid #2E323B'
