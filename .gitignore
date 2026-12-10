@@ -1,0 +1,26 @@
+# .NET
+backend/bin/
+backend/obj/
+backend/wwwroot/
+*.db
+*.db-wal
+*.db-shm
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Build & Package outputs
+dist/
+
+# Local agent / tool caches
+.agents/
+.impeccable/
+.local/
+Library/
+skills-lock.json
+
+# OS
+.DS_Store
+Thumbs.db
