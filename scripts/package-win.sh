@@ -28,10 +28,23 @@ dotnet publish "$ROOT_DIR/backend/GecisNotlari.csproj" \
   -p:DebugSymbols=false \
   -o "$OUT_DIR"
 
-# Remove any leftover static config files so dist/windows stays clean with GecisNotlari.exe
-find "$OUT_DIR" -maxdepth 1 -type f ! -name 'GecisNotlari.exe' -delete
+# Remove any leftover static config files so dist/windows stays clean with executables
+find "$OUT_DIR" -maxdepth 1 -type f ! -name 'GecisNotlari.exe' ! -name 'GecisNotlari.Mcp.exe' -delete
 rm -rf "$OUT_DIR/wwwroot"
 
+echo "==> 3/3 Windows (${RID}) tek dosya GecisNotlari.Mcp.exe üretiliyor..."
+dotnet publish "$ROOT_DIR/mcp/GecisNotlari.Mcp.csproj" \
+  -c Release \
+  -r "$RID" \
+  --self-contained true \
+  -p:PublishSingleFile=true \
+  -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:DebugType=none \
+  -p:DebugSymbols=false \
+  -o "$OUT_DIR"
+
+find "$OUT_DIR" -maxdepth 1 -type f ! -name 'GecisNotlari.exe' ! -name 'GecisNotlari.Mcp.exe' -delete
+
 echo ""
-echo "Hazır: $OUT_DIR/GecisNotlari.exe"
-ls -lh "$OUT_DIR/GecisNotlari.exe"
+echo "Hazır:"
+ls -lh "$OUT_DIR/GecisNotlari.exe" "$OUT_DIR/GecisNotlari.Mcp.exe"

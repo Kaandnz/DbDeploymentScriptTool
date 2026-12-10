@@ -2,6 +2,10 @@
 backend/bin/
 backend/obj/
 backend/wwwroot/
+core/bin/
+core/obj/
+mcp/bin/
+mcp/obj/
 *.db
 *.db-wal
 *.db-shm

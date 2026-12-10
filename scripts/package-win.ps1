@@ -24,9 +24,22 @@ dotnet publish (Join-Path $Root "backend\GecisNotlari.csproj") `
   -p:DebugSymbols=false `
   -o $OutDir
 
-Get-ChildItem -Path $OutDir -File | Where-Object { $_.Name -ne "GecisNotlari.exe" } | Remove-Item -Force
+Write-Host "==> 3/3 Windows ($Rid) tek dosya GecisNotlari.Mcp.exe üretiliyor..."
+dotnet publish (Join-Path $Root "mcp\GecisNotlari.Mcp.csproj") `
+  -c Release `
+  -r $Rid `
+  --self-contained true `
+  -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:DebugType=none `
+  -p:DebugSymbols=false `
+  -o $OutDir
+
+Get-ChildItem -Path $OutDir -File | Where-Object { $_.Name -ne "GecisNotlari.exe" -and $_.Name -ne "GecisNotlari.Mcp.exe" } | Remove-Item -Force
 $Www = Join-Path $OutDir "wwwroot"
 if (Test-Path $Www) { Remove-Item $Www -Recurse -Force }
 
 Write-Host ""
-Write-Host "Hazır: $(Join-Path $OutDir 'GecisNotlari.exe')"
+Write-Host "Hazır:"
+Write-Host "  $(Join-Path $OutDir 'GecisNotlari.exe')"
+Write-Host "  $(Join-Path $OutDir 'GecisNotlari.Mcp.exe')"

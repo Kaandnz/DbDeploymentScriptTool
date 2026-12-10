@@ -260,6 +260,28 @@ public sealed class SqliteDatabase
         return reader.Read() ? ReadRepository(reader) : null;
     }
 
+    public RepositoryDto? GetRepositoryByName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id FROM repositories WHERE name = $name COLLATE NOCASE LIMIT 1;";
+        cmd.Parameters.AddWithValue("$name", name.Trim());
+        var id = cmd.ExecuteScalar() as string;
+        return id is null ? null : GetRepositoryById(id);
+    }
+
+    public RepositoryDto GetOrCreateRepository(string name, string? description = null, string? color = null, string? repoUrl = null)
+    {
+        var existing = GetRepositoryByName(name);
+        if (existing is not null) return existing;
+
+        string[] palette = ["#C86419", "#2364AA", "#1F7A52", "#7A548E", "#9A6B2F", "#2E7D87", "#A6423A", "#52606D"];
+        var count = GetRepositories().Count;
+        var chosenColor = string.IsNullOrWhiteSpace(color) ? palette[count % palette.Length] : color.Trim();
+        return CreateRepository(new CreateRepoRequest(name.Trim(), description, chosenColor, repoUrl));
+    }
+
     public RepositoryDto CreateRepository(CreateRepoRequest req)
     {
         var id = Guid.NewGuid().ToString("N");

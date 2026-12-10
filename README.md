@@ -84,6 +84,23 @@ Birden fazla repoda aynı anda geliştirme yaparken canlı geçiş (*deployment*
 | **Güvenli Yaşam Döngüsü** | `Bekliyor` → `Test / Stage OK` → `Canlı OK` geçişlerinde hedef DB ve risk uyarısıyla onay penceresi; kopyalama sonrası hızlı durum ilerletme. |
 | **Canlı Geçiş Modu & Tarihçe** | Çoklu repo seçimi, canlı ilerleme çubuğu, tek tık **Markdown Kopyala** (Slack/Teams uyumlu) ve kalıcı **Geçiş Geçmişi** raporları. |
 | **Yerel SQLite + JSON Yedekleme** | Ekstra servis veya kurulum gerektirmez. İstediğin zaman JSON yedek dışa/içe aktarabilirsin. |
+| **Claude & Gemini MCP + Skill** | Başka bir repoda Claude/Gemini ile SP veya SQL yazarken *"geçiş notlarına ekle"* de; AI `.sql` dosyasını klasöre yazarken aynı anda eski SP yedeği + yeni SP'yi Diff'e hazır halde uygulamaya kaydeder. |
+
+---
+
+## Claude & Gemini MCP Entegrasyonu
+
+Başka bir projede **Claude Code / Claude Desktop** veya **Gemini CLI / Antigravity** ile çalışırken canlı geçiş scriptlerini doğrudan **Geçiş Notları**'na kaydetmek için tek komutla MCP sunucusunu (`GecisNotlari.Mcp`) ve `gecis-notlari` Skill'ini kurabilirsin:
+
+```bash
+# macOS
+./scripts/install-mcp.sh
+
+# Windows (PowerShell)
+.\scripts\install-mcp.ps1
+```
+
+Ayrıntılı MCP araç listesi ve manuel `mcp_config.json` örnekleri için: [docs/mcp-setup.md](docs/mcp-setup.md)
 
 ---
 

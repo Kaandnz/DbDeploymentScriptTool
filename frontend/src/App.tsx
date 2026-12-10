@@ -170,6 +170,33 @@ export default function App() {
     };
   }, [refreshRepos, refreshNotes, refreshTargetDbs, refreshReleaseRuns]);
 
+  // Live refresh when desktop window regains focus (picks up notes added via MCP immediately)
+  useEffect(() => {
+    const syncFromDb = () => {
+      void Promise.all([
+        refreshRepos(),
+        refreshNotes(),
+        refreshTargetDbs(),
+        refreshReleaseRuns(),
+      ]).catch(() => {
+        // ignore transient errors during background focus sync
+      });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromDb();
+      }
+    };
+
+    window.addEventListener('focus', syncFromDb);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', syncFromDb);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [refreshRepos, refreshNotes, refreshTargetDbs, refreshReleaseRuns]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
